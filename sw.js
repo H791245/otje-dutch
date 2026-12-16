@@ -1,7 +1,7 @@
 // Network first, so updates arrive as soon as you are online; the cache is the offline fallback.
 // Bump CACHE and VERSION (app.js) when releasing.
-const CACHE = "otje-5";
-const FILES = ["./", "index.html", "style.css", "app.js", "data-a1.js", "data-a2.js", "data-book.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const CACHE = "otje-6";
+const FILES = ["./", "index.html", "style.css", "app.js", "data-a1.js", "data-a2.js", "data-book.js", "data-verbs.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys()
   .then(keys => Promise.all(keys.filter(k => k.startsWith("otje-") && k !== CACHE).map(k => caches.delete(k))))

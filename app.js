@@ -1,8 +1,8 @@
 "use strict";
-const VERSION = 5;
+const VERSION = 6;
 const $app = document.getElementById("app");
 const UNITS = window.COURSE.flatMap(c => c.units.map(u => ({ ...u, level: c.level })));
-const LESSONS_TO_DONE = 1, MAX_CROWN = 3, MAX_HEARTS = 5, HEART_MS = 30 * 60 * 1000, GOAL = 30;
+const LESSONS_TO_DONE = 1, MAX_CROWN = 3, GOAL = 30, BATCH = 20, WARMUP = 10;
 
 const MASCOT = `<svg viewBox="0 0 100 100" aria-label="Otje the otter">
 <circle cx="24" cy="30" r="11" fill="#8a5a3b"/><circle cx="76" cy="30" r="11" fill="#8a5a3b"/>
@@ -14,7 +14,7 @@ const MASCOT = `<svg viewBox="0 0 100 100" aria-label="Otje the otter">
 
 /* ---------- saved progress ---------- */
 const KEY = "otje-v1";
-const blank = () => ({ crowns: {}, xp: 0, streak: 0, last: "", day: "", dayXp: 0, hearts: MAX_HEARTS, heartAt: 0, sound: true, passed: {} });
+const blank = () => ({ crowns: {}, xp: 0, streak: 0, last: "", day: "", dayXp: 0, sound: true, passed: {}, verbs: {} });
 let S = blank();
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (e) { /* corrupt or blocked storage: start fresh */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
@@ -27,8 +27,8 @@ function readBackup(text) {
   try { d = JSON.parse(text.trim()); } catch (e) { return null; }
   if (!d || typeof d.crowns !== "object" || !d.crowns || !Number.isFinite(d.xp)) return null;
   const s = blank(), num = v => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
-  for (const k of ["xp", "streak", "dayXp", "heartAt"]) s[k] = num(d[k]);
-  s.hearts = Math.min(MAX_HEARTS, num(d.hearts));
+  for (const k of ["xp", "streak", "dayXp"]) s[k] = num(d[k]);
+  for (const v of window.VERBS) if (d.verbs?.[v.inf]) s.verbs[v.inf] = 1;
   for (const k of ["last", "day"]) s[k] = String(d[k] || "");
   s.sound = d.sound !== false;
   s.passed = { A1: !!d.passed?.A1 };
@@ -39,11 +39,6 @@ function readBackup(text) {
 const dayStr = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString("sv"); };
 const streakNow = () => (S.last === dayStr() || S.last === dayStr(-1)) ? S.streak : 0;
 const todayXp = () => S.day === dayStr() ? S.dayXp : 0;
-function regen() {
-  if (S.hearts >= MAX_HEARTS) return;
-  const n = Math.floor((Date.now() - S.heartAt) / HEART_MS);
-  if (n > 0) { S.hearts = Math.min(MAX_HEARTS, S.hearts + n); S.heartAt += n * HEART_MS; save(); }
-}
 function addXp(n) {
   const today = dayStr();
   S.streak = S.last === today ? S.streak : streakNow() + 1;
@@ -126,13 +121,36 @@ function grade(given, accepted, lang, typed) {
 }
 const tokens = s => first(s).split(/\s+/).map(w => w.replace(/[.,!?…]+$/g, "")).filter(Boolean);
 
+/* ---------- irregular verbs ---------- */
+const batches = Array.from({ length: Math.ceil(window.VERBS.length / BATCH) }, (_, i) => window.VERBS.slice(i * BATCH, (i + 1) * BATCH));
+const learned = list => list.filter(v => S.verbs[v.inf]).length;
+const batchNow = () => batches.findIndex(b => learned(b) < b.length); // -1 once every verb is learned
+// Ten verbs: the ones still to learn in the current batch, topped up with learned ones for review.
+function warmup() {
+  const i = batchNow(), batch = i < 0 ? window.VERBS : batches[i];
+  const todo = pick(batch.filter(v => !S.verbs[v.inf]), WARMUP);
+  const review = pick(window.VERBS.filter(v => S.verbs[v.inf]), WARMUP - todo.length);
+  return shuffle([...todo, ...review]).map(item => ({ type: "verb", item }));
+}
+const verbSummary = () => batchNow() < 0 ? `All ${window.VERBS.length} learned 🎉` : `Batch ${batchNow() + 1} of ${batches.length} · ${learned(batches[batchNow()])}/${batches[batchNow()].length} learned`;
+function verbList() {
+  const s = sheet(`<h2>Irregular verbs</h2><div>${verbSummary()}. In total ${learned(window.VERBS)} of ${window.VERBS.length}.</div>
+    <button class="btn" id="drill">Practise ${WARMUP} now</button>
+    ${batches.map((b, i) => `<h3>Batch ${i + 1}</h3><table class="words">${b.map(v => `<tr><td>${S.verbs[v.inf] ? "✅" : "▫️"}</td>
+      <td><b>${v.inf}</b><br><small>${esc(v.en)}</small></td><td>${first(v.past)}, ${first(v.plural)}<br>${v.aux} ${first(v.part)}</td></tr>`).join("")}</table>`).join("")}
+    <button class="btn ghost" data-close>Close</button>`);
+  s.querySelector("#drill").onclick = () => startSession({ mode: "verbs" });
+}
+
 /* ---------- home ---------- */
 function home() {
-  regen();
   window.scrollTo(0, 0);
-  $app.innerHTML = `<header class="top"><span>🔥 ${streakNow()}</span><span>⭐ ${S.xp} XP</span><span>❤️ ${S.hearts}</span><button id="set" aria-label="Settings">⚙️</button></header>
+  $app.innerHTML = `<header class="top"><span>🔥 ${streakNow()}</span><span>⭐ ${S.xp} XP</span><span>❤️ ∞</span><button id="set" aria-label="Settings">⚙️</button></header>
   <div class="hello">${MASCOT}<div class="bubble"><b>Hoi!</b> I'm Otje. ${todayXp() >= GOAL ? "Daily goal reached. Goed gedaan!" : `Today: ${todayXp()} / ${GOAL} XP.`}</div></div>`;
   $app.querySelector("#set").onclick = settings;
+  const vb = h(`<div class="check"><button class="btn ghost">📚 Irregular verbs<br><small>${verbSummary()}</small></button></div>`);
+  vb.firstElementChild.onclick = verbList;
+  $app.append(vb);
   let i = 0;
   for (const c of window.COURSE) {
     const done = c.units.filter(u => S.crowns[u.id]).length;
@@ -176,7 +194,7 @@ function unitSheet(u) {
 function settings() {
   const s = sheet(`<h2>Settings</h2>
     <button class="btn ghost" id="snd">Sound: ${S.sound ? "on" : "off"}</button>
-    <button class="btn ghost" id="prac">Practise (earn 1 ❤️)</button>
+    <button class="btn ghost" id="prac">Practise mixed questions</button>
     <button class="btn ghost" id="test">Check the Dutch voice</button>
     <div class="tip" id="voice" hidden></div>
     <div class="tip">No Dutch voice? On iPhone: Settings → Accessibility → Spoken Content → Voices → Dutch.</div>
@@ -278,31 +296,24 @@ function mixedQueue(units, n) {
 /* ---------- playing a session ---------- */
 let G = null;
 function startSession(opt) {
-  regen();
-  if (opt.mode === "lesson" && S.hearts <= 0) {
-    document.querySelector(".sheet")?.remove();
-    const wait = Math.max(1, Math.ceil((HEART_MS - (Date.now() - S.heartAt)) / 60000));
-    const s = sheet(`<h2>💔 Out of hearts</h2><p>Next heart in ${wait} min, or practise to earn one now.</p>
-      <button class="btn orange" id="p">Practise</button><button class="btn ghost" data-close>Close</button>`);
-    s.querySelector("#p").onclick = practise;
-    return;
-  }
-  const queue = opt.mode === "lesson" ? lessonQueue(opt.unit) : mixedQueue(opt.units, opt.mode === "test" ? 20 : 10);
-  G = { ...opt, queue, total: queue.length, done: 0, mistakes: 0, answered: 0 };
+  document.querySelector(".sheet")?.remove();
+  const verbs = opt.mode === "lesson" || opt.mode === "verbs" ? warmup() : [];
+  const rest = opt.mode === "verbs" ? [] : opt.mode === "lesson" ? lessonQueue(opt.unit) : mixedQueue(opt.units, opt.mode === "test" ? 20 : 10);
+  const queue = [...verbs, ...rest];
+  G = { ...opt, queue, total: queue.length, done: 0, mistakes: 0, answered: 0, missed: new Set() };
   next();
 }
 
 function next() {
   if (!G.queue.length) return finish();
   if (G.mode === "test" && G.mistakes > 3) return fail("Not quite yet. More than 3 mistakes, so keep practising A1.");
-  if (G.mode === "lesson" && S.hearts <= 0) return fail("You ran out of hearts. Practise to earn more.");
   render(G.queue[0]);
 }
 
 function frame(title) {
   window.scrollTo(0, 0);
   $app.innerHTML = `<div class="bar"><button class="x" aria-label="Quit">✕</button><div class="prog"><i style="width:${100 * G.done / G.total}%"></i></div>
-    <span>${G.mode === "lesson" ? "❤️ " + S.hearts : G.mode === "test" ? "✖ " + G.mistakes + "/3" : "💪"}</span></div>
+    <span>${G.mode === "test" ? "✖ " + G.mistakes + "/3" : "❤️ ∞"}</span></div>
     <section class="ex"><h2>${title}</h2></section><div class="foot"><button class="btn" id="check" disabled>Check</button></div>`;
   $app.querySelector(".x").onclick = () => { if (confirm("Quit? This lesson's progress is lost.")) home(); };
   return { ex: $app.querySelector(".ex"), check: $app.querySelector("#check"), foot: $app.querySelector(".foot") };
@@ -335,7 +346,7 @@ function render(q) {
   const it = q.item;
   const titles = { cards: () => `Which one is “${esc(first(it[1]))}”?`, meaning: () => "What does this mean?", match: () => "Tap the matching pairs",
     article: () => "de or het?", drill: () => "Choose the right verb form", gap: () => "Fill in the missing word", bankEn: () => "Translate into English", typeEn: () => "Type this in English",
-    bankNl: () => "Translate into Dutch", typeNl: () => "Type this in Dutch", listen: () => "Type what you hear" };
+    bankNl: () => "Translate into Dutch", typeNl: () => "Type this in Dutch", listen: () => "Type what you hear", verb: () => "Irregular verb warm-up" };
   const { ex, check, foot } = frame(q.type === "listen" ? "Tap what you hear" : titles[q.type]());
   const answer = (result, correct, say) => feedback(foot, result, correct, say);
 
@@ -353,6 +364,24 @@ function render(q) {
     ex.append(h(`<div class="say"><span style="font-size:44px">${it[2]}</span><span>___ <b>${esc(rest.join(" "))}</b></span></div>`));
     const get = choices(ex, check, "cards", ["de", "het"], o => `<span class="em">${o}</span>`);
     check.onclick = () => { speak(first(it[0])); answer(get() === art ? "ok" : "no", first(it[0])); };
+  } else if (q.type === "verb") {
+    ex.append(h(`<div class="say"><span><b>${it.inf}</b> · ${esc(it.en)}</span></div>`));
+    const labels = ["Past, singular (ik …)", "Past, plural (wij …)", `Participle (${it.aux} …)`];
+    const inputs = labels.map(label => {
+      const row = h(`<label>${label}<input class="type" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="nl"></label>`);
+      ex.append(row); return row.querySelector("input");
+    });
+    inputs.forEach((inp, i) => {
+      inp.oninput = () => { if (!G.locked) check.disabled = inputs.some(x => !x.value.trim()); };
+      inp.onkeydown = e => { if (e.key !== "Enter" || G.locked) return; e.preventDefault(); if (i < 2) inputs[i + 1].focus(); else if (!check.disabled) check.click(); };
+    });
+    check.onclick = () => {
+      const want = [it.past, it.plural, it.part];
+      const right = inputs.map((inp, i) => grade(inp.value, want[i], "nl", false) === "ok");
+      inputs.forEach((inp, i) => { inp.readOnly = true; inp.blur(); inp.style.borderColor = right[i] ? "var(--good-d)" : "var(--bad-d)"; });
+      const full = `${first(it.past)}, ${first(it.plural)}, ${it.aux.split("/")[0]} ${first(it.part)}`;
+      answer(right.every(Boolean) ? "ok" : "no", full, full);
+    };
   } else if (q.type === "drill") {
     ex.append(h(`<div>${esc(it[1])}</div>`));
     ex.append(h(`<div class="say"><span>${esc(it[0])}</span></div>`));
@@ -438,11 +467,17 @@ function feedback(foot, result, correct, say) {
   G.locked = true;
   const q = G.queue.shift(), good = result !== "no";
   G.answered++;
+  if (q.type === "verb") {
+    // a verb counts as learned only when it is right first time; a missed one repeats before the lesson starts
+    if (good && !G.missed.has(q.item.inf)) { S.verbs[q.item.inf] = 1; save(); }
+    if (!good) { G.missed.add(q.item.inf); delete S.verbs[q.item.inf]; save(); }
+  }
   if (good) G.done++;
   else {
     G.mistakes++;
-    if (G.mode === "lesson") { if (S.hearts === MAX_HEARTS) S.heartAt = Date.now(); S.hearts--; save(); }
-    if (G.mode === "test") G.done++; else G.queue.push(q); // missed items come back at the end
+    if (G.mode === "test") G.done++;
+    else if (q.type === "verb") { const i = G.queue.findIndex(x => x.type !== "verb"); G.queue.splice(i < 0 ? G.queue.length : i, 0, q); }
+    else G.queue.push(q); // missed items come back at the end
   }
   if (say) speak(say);
   if (navigator.vibrate) navigator.vibrate(good ? 20 : [60, 40, 60]);
@@ -461,8 +496,9 @@ function finish() {
     const before = crownOf(G.unit);
     S.crowns[G.unit.id] = Math.min(MAX_CROWN, before + 1);
     if (before < MAX_CROWN) note = `👑 ${G.unit.title} is now crown level ${before + 1}`;
+  } else if (G.mode === "verbs") {
+    title = "Verbs done!"; note = verbSummary();
   } else if (G.mode === "practice") {
-    if (S.hearts < MAX_HEARTS) { S.hearts++; note = "❤️ You earned a heart"; }
     title = "Practice complete!";
   } else {
     S.passed[G.level] = true;

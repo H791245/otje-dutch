@@ -45,6 +45,8 @@ footer.space{height:calc(env(safe-area-inset-bottom) + 24px)}
 .prog i{display:block;height:100%;background:var(--orange);transition:width .3s}
 .ex{flex:1;padding:8px 16px 16px;display:flex;flex-direction:column;gap:18px}
 .ex h2{font-size:22px}
+.ex label{font-size:14px;color:var(--mute)}
+.ex label input{margin-top:4px;color:var(--text)}
 .say{display:flex;gap:10px;align-items:center;font-size:21px}
 .speak{background:var(--blue);border-color:var(--blue-d);color:#fff;font-size:20px;flex:none}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
