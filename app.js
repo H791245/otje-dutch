@@ -34,7 +34,7 @@ function addXp(n) {
 }
 const crownOf = u => S.crowns[u.id] || 0;
 function unlocked(i) {
-  if (i === 0 || crownOf(UNITS[i]) > 0) return true;
+  if (i === 0 || crownOf(UNITS[i]) > 0 || UNITS[i].level === "Book" && UNITS[i - 1].level !== "Book") return true;
   const u = UNITS[i];
   if (u.level === "A2" && UNITS[i - 1].level === "A1" && S.passed.A1) return true;
   return crownOf(UNITS[i - 1]) >= LESSONS_TO_DONE;
@@ -171,6 +171,7 @@ function makeExercise(type, u, item) {
   if (type === "cards" || type === "meaning") return { type, item, options: shuffle([item, ...distinct(words, item, 1, 3)]) };
   if (type === "match") return { type, pairs: distinct(words, ["", ""], 0, 5) };
   if (type === "article") return { type, item };
+  if (type === "drill") return { type, item, options: shuffle(item.slice(2)) };
   if (type === "gap") {
     const t = tokens(item[0]);
     const idx = shuffle(t.map((_, i) => i)).sort((a, b) => (t[b].length > 2) - (t[a].length > 2))[0];
@@ -195,11 +196,14 @@ function lessonQueue(u) {
     ["match", "typeEn", "bankNl", "typeNl", "listen", "gap", "typeNl", "typeEn", "listen", "typeNl", "bankNl", "typeNl"],
   ][cr].slice();
   if (nouns.length >= 2) plan.splice(3, 0, "article", "article");
-  let wi = 0, si = 0, ni = 0;
+  const drills = shuffle(u.drills || []).slice(0, 4);
+  drills.forEach((_, i) => plan.splice(2 + i * 3, 0, "drill"));
+  let wi = 0, si = 0, ni = 0, di = 0;
   return plan.filter(t => S.sound || t !== "listen").map(t => {
     if (t === "article") return makeExercise(t, u, nouns[ni++]);
     if (t === "cards" || t === "meaning") return makeExercise(t, u, w[wi++ % w.length]);
     if (t === "match") return makeExercise(t, u);
+    if (t === "drill") return makeExercise(t, u, drills[di++]);
     return makeExercise(t, u, s[si++ % s.length]);
   });
 }
@@ -271,7 +275,7 @@ function render(q) {
   G.locked = false;
   const it = q.item;
   const titles = { cards: () => `Which one is “${esc(first(it[1]))}”?`, meaning: () => "What does this mean?", match: () => "Tap the matching pairs",
-    article: () => "de or het?", gap: () => "Fill in the missing word", bankEn: () => "Translate into English", typeEn: () => "Type this in English",
+    article: () => "de or het?", drill: () => "Choose the right verb form", gap: () => "Fill in the missing word", bankEn: () => "Translate into English", typeEn: () => "Type this in English",
     bankNl: () => "Translate into Dutch", typeNl: () => "Type this in Dutch", listen: () => "Type what you hear" };
   const { ex, check, foot } = frame(q.type === "listen" ? "Tap what you hear" : titles[q.type]());
   const answer = (result, correct, say) => feedback(foot, result, correct, say);
@@ -290,6 +294,14 @@ function render(q) {
     ex.append(h(`<div class="say"><span style="font-size:44px">${it[2]}</span><span>___ <b>${esc(rest.join(" "))}</b></span></div>`));
     const get = choices(ex, check, "cards", ["de", "het"], o => `<span class="em">${o}</span>`);
     check.onclick = () => { speak(first(it[0])); answer(get() === art ? "ok" : "no", first(it[0])); };
+  } else if (q.type === "drill") {
+    ex.append(h(`<div>${esc(it[1])}</div>`));
+    ex.append(h(`<div class="say"><span>${esc(it[0])}</span></div>`));
+    const get = choices(ex, check, "list", q.options, o => esc(o));
+    check.onclick = () => {
+      const full = it[0].replace("___", it[2]).replace(/ \(.*\)$/, "");
+      speak(full); answer(get() === it[2] ? "ok" : "no", full);
+    };
   } else if (q.type === "gap") {
     ex.append(h(`<div>${esc(first(it[1]))}</div>`));
     ex.append(h(`<div class="say"><span>${esc(first(it[0]).split(/\s+/).map((w, i) => i === q.idx ? w.replace(q.t[q.idx], "_____") : w).join(" "))}</span></div>`));
