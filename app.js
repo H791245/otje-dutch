@@ -1,4 +1,5 @@
 "use strict";
+const VERSION = 3;
 const $app = document.getElementById("app");
 const UNITS = window.COURSE.flatMap(c => c.units.map(u => ({ ...u, level: c.level })));
 const LESSONS_TO_DONE = 1, MAX_CROWN = 3, MAX_HEARTS = 5, HEART_MS = 30 * 60 * 1000, GOAL = 30;
@@ -146,7 +147,8 @@ function settings() {
     <button class="btn ghost" id="test">Check the Dutch voice</button>
     <div class="tip">No Dutch voice? On iPhone: Settings → Accessibility → Spoken Content → Voices → Dutch.</div>
     <button class="btn ghost" id="reset">Reset all progress</button>
-    <button class="btn" data-close>Done</button>`);
+    <button class="btn" data-close>Done</button>
+    <small style="text-align:center;color:var(--mute)">Version ${VERSION}</small>`);
   s.querySelector("#snd").onclick = e => { S.sound = !S.sound; save(); e.target.textContent = `Sound: ${S.sound ? "on" : "off"}`; };
   s.querySelector("#test").onclick = () => speak("Hallo! Ik ben Otje. Hoe gaat het?");
   s.querySelector("#prac").onclick = practise;
@@ -421,4 +423,13 @@ function end(title, text) {
 }
 
 home();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// iOS resumes a home-screen app without reloading it, so look for updates each time it comes back.
+if ("serviceWorker" in navigator) {
+  const hadWorker = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadWorker && document.querySelector(".hello") && !document.querySelector(".sheet")) location.reload(); // never mid-lesson
+  });
+}

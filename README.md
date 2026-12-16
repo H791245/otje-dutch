@@ -16,7 +16,7 @@ open that address in Safari and Add to Home Screen. After the first load it work
 Progress is tied to the address, so it does not carry over from the Wi-Fi version.
 
 ## Adding words
-Edit `data-a1.js` / `data-a2.js`, then bump `CACHE` in `sw.js`.
+Edit `data-a1.js` / `data-a2.js`, then bump `CACHE` in `sw.js` and `VERSION` in `app.js`.
 
 ## Audio
 Uses the iPhone's Dutch voice. If there is none: Settings → Accessibility → Spoken Content → Voices → Dutch.
