@@ -15,6 +15,10 @@ Put this folder on any HTTPS static host (GitHub Pages, Netlify, Cloudflare Page
 open that address in Safari and Add to Home Screen. After the first load it works offline.
 Progress is tied to the address, so it does not carry over from the Wi-Fi version.
 
+## Progress
+Saved on the phone, separately from the app files, so updates keep it. Deleting the home-screen icon or
+clearing Safari website data can erase it: use ⚙️ → Back up progress and keep the text in Notes.
+
 ## Adding words
 Edit `data-a1.js` / `data-a2.js`, then bump `CACHE` in `sw.js` and `VERSION` in `app.js`.
 

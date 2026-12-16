@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = 3;
+const VERSION = 4;
 const $app = document.getElementById("app");
 const UNITS = window.COURSE.flatMap(c => c.units.map(u => ({ ...u, level: c.level })));
 const LESSONS_TO_DONE = 1, MAX_CROWN = 3, MAX_HEARTS = 5, HEART_MS = 30 * 60 * 1000, GOAL = 30;
@@ -18,6 +18,23 @@ const blank = () => ({ crowns: {}, xp: 0, streak: 0, last: "", day: "", dayXp: 0
 let S = blank();
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (e) { /* corrupt or blocked storage: start fresh */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
+
+navigator.storage?.persist?.().catch(() => {}); // ask the browser not to evict saved progress
+
+// Turns pasted backup text into saved progress; null if it isn't a backup.
+function readBackup(text) {
+  let d;
+  try { d = JSON.parse(text.trim()); } catch (e) { return null; }
+  if (!d || typeof d.crowns !== "object" || !d.crowns || !Number.isFinite(d.xp)) return null;
+  const s = blank(), num = v => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+  for (const k of ["xp", "streak", "dayXp", "heartAt"]) s[k] = num(d[k]);
+  s.hearts = Math.min(MAX_HEARTS, num(d.hearts));
+  for (const k of ["last", "day"]) s[k] = String(d[k] || "");
+  s.sound = d.sound !== false;
+  s.passed = { A1: !!d.passed?.A1 };
+  for (const [id, c] of Object.entries(d.crowns)) s.crowns[id] = Math.min(MAX_CROWN, num(c));
+  return s;
+}
 
 const dayStr = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString("sv"); };
 const streakNow = () => (S.last === dayStr() || S.last === dayStr(-1)) ? S.streak : 0;
@@ -146,12 +163,33 @@ function settings() {
     <button class="btn ghost" id="prac">Practise (earn 1 ❤️)</button>
     <button class="btn ghost" id="test">Check the Dutch voice</button>
     <div class="tip">No Dutch voice? On iPhone: Settings → Accessibility → Spoken Content → Voices → Dutch.</div>
+    <button class="btn ghost" id="backup">Back up progress</button>
+    <button class="btn ghost" id="restore">Restore a backup</button>
     <button class="btn ghost" id="reset">Reset all progress</button>
     <button class="btn" data-close>Done</button>
     <small style="text-align:center;color:var(--mute)">Version ${VERSION}</small>`);
   s.querySelector("#snd").onclick = e => { S.sound = !S.sound; save(); e.target.textContent = `Sound: ${S.sound ? "on" : "off"}`; };
   s.querySelector("#test").onclick = () => speak("Hallo! Ik ben Otje. Hoe gaat het?");
   s.querySelector("#prac").onclick = practise;
+  s.querySelector("#backup").onclick = async e => {
+    const text = JSON.stringify(S), b = e.target;
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); b.textContent = "Copied. Paste it into Notes."; }
+    } catch (err) {
+      if (err.name !== "AbortError") b.textContent = "Couldn't back up on this device";
+    }
+  };
+  s.querySelector("#restore").onclick = () => {
+    s.remove();
+    const r = sheet(`<h2>Restore a backup</h2><p>Paste the backup text. It replaces the progress on this phone.</p>
+      <textarea class="type" rows="5"></textarea><button class="btn" id="ok">Restore</button><button class="btn ghost" data-close>Cancel</button>`);
+    r.querySelector("#ok").onclick = () => {
+      const restored = readBackup(r.querySelector("textarea").value);
+      if (!restored) { r.querySelector("p").textContent = "That isn't an Otje backup. Paste the whole text."; return; }
+      S = restored; save(); home();
+    };
+  };
   s.querySelector("#reset").onclick = () => { if (confirm("Delete all progress?")) { S = blank(); save(); home(); } };
 }
 function practise() {

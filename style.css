@@ -59,7 +59,7 @@ footer.space{height:calc(env(safe-area-inset-bottom) + 24px)}
 .pairs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pairs button.ok{background:var(--good);border-color:var(--good);color:var(--good-d);opacity:.6}
 .pairs button.no{background:var(--bad);border-color:var(--bad-d)}
-input.type{width:100%;border:2px solid var(--line);border-radius:14px;padding:14px;background:#fafbfc;font-size:19px}
+input.type,textarea.type{width:100%;border:2px solid var(--line);border-radius:14px;padding:14px;background:#fafbfc;font-size:19px}
 .foot{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--line);padding:14px 16px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:8px}
 .foot.good{background:var(--good);color:var(--good-d)}
 .foot.bad{background:var(--bad);color:var(--bad-d)}
