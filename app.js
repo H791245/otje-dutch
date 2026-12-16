@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = 4;
+const VERSION = 5;
 const $app = document.getElementById("app");
 const UNITS = window.COURSE.flatMap(c => c.units.map(u => ({ ...u, level: c.level })));
 const LESSONS_TO_DONE = 1, MAX_CROWN = 3, MAX_HEARTS = 5, HEART_MS = 30 * 60 * 1000, GOAL = 30;
@@ -63,14 +63,30 @@ let voices = [];
 const loadVoices = () => { voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; };
 loadVoices();
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = loadVoices;
-function speak(text, rate = 0.9) {
-  if (!S.sound || !window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "nl-NL"; u.rate = rate;
+// iPhone quirks handled here: the engine can sit paused, speaking right after cancel() can be dropped,
+// and an utterance with no live reference can be cut off.
+let utterance = null;
+function speak(text, rate = 0.9, report) {
+  const synth = window.speechSynthesis;
+  if (!synth) return report?.("This browser has no speech support.");
+  if (!S.sound) return report?.("Sound is switched off above.");
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* older iOS */ }
+  if (synth.speaking || synth.pending) synth.cancel();
+  if (!voices.length) loadVoices();
+  utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "nl-NL"; utterance.rate = rate;
   const v = voices.find(v => v.lang.replace("_", "-") === "nl-NL") || voices.find(v => v.lang.startsWith("nl"));
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);
+  if (v) utterance.voice = v;
+  if (report) {
+    const info = `${voices.length} voices, Dutch: ${v ? v.name : "none found"}.`;
+    let heard = false;
+    utterance.onstart = () => { heard = true; report(`Playing. ${info} Silent? Turn off silent mode and raise the volume.`); };
+    utterance.onerror = e => { heard = true; report(`Speech error "${e.error}". ${info}`); };
+    setTimeout(() => { if (!heard) report(`Speech never started. ${info}`); }, 2500);
+    report(`Starting… ${info}`);
+  }
+  synth.resume();
+  synth.speak(utterance);
 }
 
 /* ---------- helpers ---------- */
@@ -162,6 +178,7 @@ function settings() {
     <button class="btn ghost" id="snd">Sound: ${S.sound ? "on" : "off"}</button>
     <button class="btn ghost" id="prac">Practise (earn 1 ❤️)</button>
     <button class="btn ghost" id="test">Check the Dutch voice</button>
+    <div class="tip" id="voice" hidden></div>
     <div class="tip">No Dutch voice? On iPhone: Settings → Accessibility → Spoken Content → Voices → Dutch.</div>
     <button class="btn ghost" id="backup">Back up progress</button>
     <button class="btn ghost" id="restore">Restore a backup</button>
@@ -169,7 +186,9 @@ function settings() {
     <button class="btn" data-close>Done</button>
     <small style="text-align:center;color:var(--mute)">Version ${VERSION}</small>`);
   s.querySelector("#snd").onclick = e => { S.sound = !S.sound; save(); e.target.textContent = `Sound: ${S.sound ? "on" : "off"}`; };
-  s.querySelector("#test").onclick = () => speak("Hallo! Ik ben Otje. Hoe gaat het?");
+  s.querySelector("#test").onclick = () => speak("Hallo! Ik ben Otje. Hoe gaat het?", 0.9, msg => {
+    const box = s.querySelector("#voice"); box.hidden = false; box.textContent = msg;
+  });
   s.querySelector("#prac").onclick = practise;
   s.querySelector("#backup").onclick = async e => {
     const text = JSON.stringify(S), b = e.target;
