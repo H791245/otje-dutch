@@ -105,3 +105,28 @@ ontvangen;ontving;ontvingen;ontvangen;heeft;to receive
   const [inf, past, plural, part, aux, en] = l.split(";");
   return { inf, past, plural, part, aux, en };
 });
+
+// English past and past participle, shown above the answer boxes
+const ENGLISH = `
+zijn=was,been;hebben=had,had;gaan=went,gone;komen=came,come;doen=did,done;zien=saw,seen;zeggen=said,said
+kunnen=was able to,been able to;moeten=had to,had to;willen=wanted,wanted;mogen=was allowed to,been allowed to
+eten=ate,eaten;drinken=drank,drunk;slapen=slept,slept;lopen=walked,walked;nemen=took,taken;geven=gave,given;krijgen=got,got
+weten=knew,known;vinden=found,found;kopen=bought,bought;lezen=read,read;schrijven=wrote,written;spreken=spoke,spoken
+kijken=looked,looked;blijven=stayed,stayed;staan=stood,stood;zitten=sat,sat;liggen=lay,lain;rijden=drove,driven
+beginnen=began,begun;brengen=brought,brought;denken=thought,thought;helpen=helped,helped;vragen=asked,asked;worden=became,become
+houden=held,held;laten=let,let;roepen=called,called;vallen=fell,fallen;zoeken=searched,searched;verkopen=sold,sold
+vergeten=forgot,forgotten;begrijpen=understood,understood;verliezen=lost,lost;winnen=won,won;zingen=sang,sung;zwemmen=swam,swum
+vliegen=flew,flown;sluiten=closed,closed;kiezen=chose,chosen;dragen=wore,worn;trekken=pulled,pulled;slaan=hit,hit;sterven=died,died
+breken=broke,broken;steken=stung,stung;stelen=stole,stolen;treffen=hit,hit;snijden=cut,cut;bijten=bit,bitten;rijzen=rose,risen
+lijken=seemed,seemed;schijnen=shone,shone;stijgen=climbed,climbed;wijzen=pointed,pointed;zwijgen=kept silent,kept silent
+lijden=suffered,suffered;glijden=slid,slid;bieden=offered,offered;genieten=enjoyed,enjoyed;gieten=poured,poured;schieten=shot,shot
+ruiken=smelled,smelled;buigen=bent,bent;duiken=dived,dived;kruipen=crawled,crawled;vriezen=froze,frozen;liegen=lied,lied
+binden=tied,tied;dwingen=forced,forced;klimmen=climbed,climbed;klinken=sounded,sounded;springen=jumped,jumped;zenden=sent,sent
+zinken=sank,sunk;gelden=was valid,been valid;bewegen=moved,moved;wegen=weighed,weighed;vangen=caught,caught;hangen=hung,hung
+graven=dug,dug;varen=sailed,sailed;lachen=laughed,laughed;bakken=baked,baked;wassen=washed,washed;heten=was called,been called
+werpen=threw,thrown;besluiten=decided,decided;ontvangen=received,received`;
+const englishForms = Object.fromEntries(ENGLISH.trim().split(/[;\n]/).map(p => { const [inf, f] = p.split("="); return [inf, f.split(",")]; }));
+window.VERBS.forEach(v => {
+  const [past, part] = englishForms[v.inf];
+  v.hints = [`I ${past}`, `we ${v.inf === "zijn" ? "were" : past.replace(/^was /, "were ")}`, `I have ${part}`];
+});

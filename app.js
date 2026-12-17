@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = 6;
+const VERSION = 7;
 const $app = document.getElementById("app");
 const UNITS = window.COURSE.flatMap(c => c.units.map(u => ({ ...u, level: c.level })));
 const LESSONS_TO_DONE = 1, MAX_CROWN = 3, GOAL = 30, BATCH = 20, WARMUP = 10;
@@ -367,8 +367,8 @@ function render(q) {
   } else if (q.type === "verb") {
     ex.append(h(`<div class="say"><span><b>${it.inf}</b> · ${esc(it.en)}</span></div>`));
     const labels = ["Past, singular (ik …)", "Past, plural (wij …)", `Participle (${it.aux} …)`];
-    const inputs = labels.map(label => {
-      const row = h(`<label>${label}<input class="type" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="nl"></label>`);
+    const inputs = labels.map((label, i) => {
+      const row = h(`<label><span class="hint">${esc(it.hints[i])}</span>${label}<input class="type" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="nl"></label>`);
       ex.append(row); return row.querySelector("input");
     });
     inputs.forEach((inp, i) => {
